@@ -147,14 +147,17 @@ $('#btnParse').addEventListener('click', () => { if (!D) return showData(); pars
 void 0;
 
 // ---------- data dialog ----------
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = /iPad|iPhone/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function showData(first) {
   $('#dlg').hidden = false;
   const has = !!D;
   $('#dlgT').textContent = has ? 'Unterlagen' : 'Willkommen';
   $('#dlgBody').innerHTML = `${has ? '' : `<div class="welcome"><h2>Einmal das Datenpaket laden, dann läuft alles offline.</h2>
-    <ol><li>Kopiere <b>KLE_App_Daten.zip</b> vom PC auf das iPad (z. B. USB-C-Stick, OneDrive oder iCloud Drive → App „Dateien“).</li>
-    <li>Tippe unten auf <b>Datenpaket wählen</b> und wähle die ZIP-Datei.</li>
-    <li>Danach: Teilen-Menü in Safari → <b>Zum Home-Bildschirm</b>. Ab dann funktioniert die App ohne Internet.</li></ol>
+    ${isIOS && !standalone ? `<p class="warn">Zuerst in Safari: Teilen-Menü → <b>Zum Home-Bildschirm</b>, dann die App über das neue Symbol öffnen und das Paket dort laden. Safari und die Home-Bildschirm-App haben auf dem iPad getrennten Speicher.</p>` : ''}
+    <ol><li>Kopiere <b>KLE_App_Daten.zip</b> vom PC auf das iPad (z. B. USB-C-Stick, OneDrive oder iCloud Drive → App „Dateien“, „Auf meinem iPad“).</li>
+    <li>Tippe unten auf <b>Datenpaket wählen</b> und wähle die ZIP-Datei (ca. 580 MB, dauert etwa eine Minute).</li>
+    <li>Danach im Flugmodus testen: Die App muss ohne Internet starten.</li></ol>
     <p class="muted">Bücher und Klausuren bleiben nur auf diesem Gerät gespeichert.</p></div>`}
     <div class="row"><label class="primary file" style="display:inline-flex;align-items:center">Datenpaket wählen<input type="file" id="zip" accept=".zip,application/zip" hidden></label>${has ? '<button class="b" id="btnWipe">Alle Daten löschen</button>' : ''}</div>
     <div class="progress" hidden><i></i></div><div id="impState" class="muted"></div>
