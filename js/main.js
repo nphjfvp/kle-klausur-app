@@ -7,6 +7,7 @@ import { renderHelp, LIMITS } from './helpers.js';
 import { esc, makeRefs, materialNames, findMaterial, TAB } from './core.js';
 import { parseCommand } from './command.js';
 import { findTasks, warmUp } from './search.js';
+import { stepHelp, fieldHelp, needed, ALWAYS_CHECK } from './explain.js';
 // Tabellenwerte stehen nur im privaten Datenpaket
 const useData = d => { if (d?.tables) Object.assign(TAB, d.tables); if (d) setTimeout(warmUp, 1500); return d; }; // Suchindex im Hintergrund vorbereiten
 
@@ -75,7 +76,8 @@ function renderSteps(st) {
   if (st.answers.length) h.push(`<div class="ans"><h3>Ergebnisse</h3><table>${st.answers.map(a => `<tr><td>${esc(a.id.replace(/[a-z]$/, ''))}</td><td class="${a.ok === true ? 'okv' : a.ok === false ? 'badv' : ''}">${a.label}: ${a.html}</td></tr>`).join('')}</table><button class="b" id="btnCopy">Kopieren</button></div>`);
   for (const w of st.warnings) h.push(`<div class="warn">${w}</div>`);
   for (const s of st.steps) {
-    h.push(`<section class="step"><h4><span class="sid">${esc(s.id)}</span>${s.title}</h4>${s.rows.map(r => `<div class="rowq">${r}</div>`).join('')}${s.notes.map(n => `<div class="note">${n}</div>`).join('')}<div class="chips">${s.refs.map(r => refChip(r)).join('')}</div></section>`);
+    const ex = stepHelp(s.title);
+    h.push(`<section class="step"><h4><span class="sid">${esc(s.id)}</span>${s.title}</h4>${ex ? `<details class="ex"><summary>Was ist das?</summary>${ex}</details>` : ''}${s.rows.map(r => `<div class="rowq">${r}</div>`).join('')}${s.notes.map(n => `<div class="note">${n}</div>`).join('')}<div class="chips">${s.refs.map(r => refChip(r)).join('')}</div></section>`);
   }
   if (st.related?.length) h.push(`<div class="sec">Altklausuren</div><div class="chips pad">${st.related.slice(0, 8).map(r => refChip({ doc: r.doc, page: r.page, label: `${r.exam} Aufg. ${r.n}${r.noML ? ' (Aufgabe)' : ' – Musterlösung'}${r.feat ? ' · ' + r.feat : ''}` }, 'ml')).join('')}${st.related.slice(0, 8).map(r => r.aDoc ? refChip({ doc: r.aDoc, page: r.aPage, label: `${r.exam} Aufgabentext` }) : '').join('')}</div>`);
   const lect = D.lectures[st.lecture] || [];
@@ -181,8 +183,24 @@ function generate(h) {
   values[type] = r.values; showType(); saveForm(); // Formular ergänzt Standardwerte
   solve(values[type], { autoOpen: false });
   const st = lastResult;
+  const fld = k => TASKS[type].fields.find(f => f.k === k), lab = k => fld(k)?.l || k;
+  const val = k => { const x = values[type][k], f = fld(k); if (x === true) return 'ja'; const o = f?.t === 'sel' && (typeof f.o === 'function' ? f.o() : f.o).find(([q]) => String(q) === String(x)); return o ? o[1].replace(/<[^>]+>/g, '') : x; };
+  const taken = Object.keys(r.values).filter(k => fld(k) && r.values[k] !== '').map(k => `${lab(k)} = ${esc(val(k))}${fld(k).u && !fld(k).t ? ' ' + fld(k).u : ''}`);
+  // gesuchte Teilaufgaben aus dem Aufgabentext („2.1: Vorhandene Spannungen …“) mit Erklärung
+  const gesucht = [...h.text.matchAll(/\b(\d\.\d)\s*:\s*([A-ZÄÖÜ][^()\n]{3,80}?)\s*\(\d/g)].map(([, nr, t]) => {
+    const ex = stepHelp(t) || stepHelp(st.steps.find(s => s.id === nr)?.title || '');
+    return `<li><b>${nr} ${esc(t.split(/[^A-Za-zÄÖÜäöüß0-9 \-.\/]/)[0].trim())}</b>${ex ? `<details class="ex"><summary>Was ist das?</summary>${ex}</details>` : ' – <i>rechnet die App nicht; Hinweise im Buch bzw. in den Folien.</i>'}</li>`;
+  });
+  const todo = needed(type, values[type]).filter(k => !(k in r.values) || ALWAYS_CHECK[type]?.includes(k)).map(k => {
+    const hp = fieldHelp(type, k), cur = val(k), ph = TASKS[type].fields.find(f => f.k === k)?.ph, st0 = !cur && cur !== 0 ? (ph ? `leer (${esc(ph)})` : 'fehlt') : k in r.values ? `aus dem Text geschlossen: ${esc(cur)}` : `Annahme: ${esc(cur)}`;
+    return `<li><b>${lab(k)}</b> – <span class="${st0 === 'fehlt' ? 'bad' : ''}">${st0}</span><br>${hp ? `${hp.was} <i>${hp.wo}</i>` : ''}</li>`;
+  });
+  const bilder = [...new Set([...h.text.matchAll(/Bild\s+\d+(?:\.\d+)?\s*:\s*([^.:\n]{3,60}?)(?=\s+(?:Gegeben|Seite|Daten|Bild|Für|Aufgabe)|[.:\n]|$)/g)].map(x => x[0].trim()))];
   $('#pSteps').insertAdjacentHTML('afterbegin', `<div class="gen"><b>${has ? 'Rechenweg der App' : 'Lösung von der App berechnet'}</b> – ${has ? 'zum Vergleich mit der Lösung aus dem Buch bzw. der Musterlösung.' : 'zu dieser Aufgabe gibt es keine Musterlösung.'}
-    Aus dem Aufgabentext übernommen: ${r.found.map(esc).join(', ') || 'nichts'}.${st.warnings.length ? ' <b>Fehlende oder unsichere Werte (meist aus der Zeichnung) unter „Werte ändern“ ergänzen.</b>' : ''}
+    ${gesucht.length ? `<p><b>Gesucht:</b></p><ul class="todo">${gesucht.join('')}</ul>` : ''}
+    <p><b>Aus dem Aufgabentext übernommen:</b> ${taken.join('; ') || 'nichts'}${r.found.some(x => x.includes('=')) ? ` (abgeleitet: ${r.found.filter(x => x.includes('=')).map(esc).join(', ')})` : ''}.</p>
+    ${todo.length ? `<p><b>Das musst du noch eingeben oder im Bild prüfen:</b></p><ul class="todo">${todo.join('')}</ul>` : '<p>Alle nötigen Werte standen im Text.</p>'}
+    ${bilder.length ? `<p>Bilder in der Aufgabe: ${bilder.map(esc).join('; ')}.</p>` : ''}
     <div class="pp-btns"><button class="b" data-act="task">Werte ändern</button></div></div>`);
   if (!has) showSide('steps');
 }
@@ -251,7 +269,7 @@ $('#btnParse').addEventListener('click', () => { if (!D) return showData(); pars
 void 0;
 
 // ---------- data dialog ----------
-const APP_V = '12';
+const APP_V = '13';
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = /iPad|iPhone/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function showData(first) {

@@ -107,7 +107,7 @@ export function parseTask(text, D, force) {
     else if (/quernut|passfedernut|passfeder|nut\b/i.test(t)) { v.notch = 'quernut'; found.push('Nut'); }
     else if (/absatz|übergangsradius|radius am/i.test(t)) { v.notch = 'absatz'; found.push('Absatz'); }
     else if (/aufgepresst|pressverband/i.test(t)) { v.notch = 'pressHu'; found.push('Pressverband'); }
-    const bw = t.match(/Biegung[^.\n]{0,40}?(wechselnd|schwellend|statisch)/i) || t.match(/(wechselnd|schwellend|statisch)[^.\n]{0,20}Biegung/i);
+    const bw = t.match(/(?:Biegung|Biegemoment)[^.\n]{0,40}?(wechselnd|schwellend|statisch)/i) || t.match(/(wechselnd|schwellend|statisch)[^.\n]{0,20}(?:Biegung|Biegemoment)/i);
     const tw = t.match(/Torsion[^.\n]{0,60}?(wechselnd|schwellend|statisch)/i) || t.match(/(wechselnd|schwellend|statisch)[^.\n]{0,25}Torsion/i);
     if (Mbm != null || Mba != null) { v.MbMode = 'getrennt'; set('Mbm', Mbm || 0, 'M_bm'); set('Mba', Mba || 0, 'M_ba'); }
     else { if (bw) v.MbMode = loadWord(bw[1]); if (Mb != null) set('Mb', Mb, 'M_b'); else if (F && lF) { v.MbFromF = true; set('F', F, 'F'); set('l', lF, 'Hebelarm'); } }

@@ -89,6 +89,14 @@ textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;
 @media (orientation:portrait){.vwrap.split{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}}
 .v2{border-left:1px solid var(--line)}
 .viewer{display:flex;flex-direction:column;overflow:hidden;background:var(--viewbg);min-height:0}
+.fq{min-width:28px;min-height:28px;margin-left:4px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--panel);color:var(--muted);font-size:13px;cursor:pointer;vertical-align:middle}
+.fhelp{margin:0 0 8px;padding:8px 10px;border-radius:6px;background:var(--bg);font-size:14px;line-height:1.45}
+.ex{margin:0 0 6px;font-size:14px;color:var(--ink)}
+.ex summary{cursor:pointer;color:var(--muted);min-height:32px;display:flex;align-items:center}
+.ex[open]{background:var(--bg);padding:4px 8px 8px;border-radius:6px}
+.todo{margin:4px 0 8px;padding-left:18px}
+.todo li{margin:6px 0;line-height:1.45}
+.gen p{margin:6px 0}
 .gen{margin:12px 14px;padding:10px 12px;border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:6px;font-size:14px;background:var(--bg)}
 button.pp-open{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;cursor:pointer;font:inherit;color:inherit}
 button.pp-open:hover,button.pp-open:focus-visible{background:var(--bg)}

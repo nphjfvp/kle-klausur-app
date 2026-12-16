@@ -1,6 +1,7 @@
 // Input forms ("Gegeben" / "Gesucht") for each task type.
 import { NOTCHES, LOADMODES } from './solvers.js';
 import { esc, TAB } from './core.js';
+import { fieldHelp } from './explain.js';
 
 const notchOpts = Object.entries(NOTCHES);
 const loadOpts = Object.entries(LOADMODES);
@@ -176,7 +177,9 @@ export function renderForm(el, type, values, matList) {
     else if (f.t === 'mat') inp = `<input id="${id}" name="${f.k}" list="matlist" value="${esc(val)}" autocapitalize="characters" spellcheck="false">`;
     else if (f.t === 'txt') inp = `<input id="${id}" name="${f.k}" value="${esc(val)}" placeholder="${esc(f.ph || '')}" spellcheck="false">`;
     else inp = `<input id="${id}" name="${f.k}" inputmode="decimal" value="${esc(val)}" placeholder="${esc(f.ph || '')}">`;
-    html.push(`<label class="fld"${at} for="${id}"><span class="fl">${f.l}</span><span class="fi">${inp}${f.u ? `<span class="fu">${f.u}</span>` : ''}</span></label>`);
+    const hp = fieldHelp(type, f.k);
+    html.push(`<label class="fld"${at} for="${id}"><span class="fl">${f.l}${hp ? ` <button type="button" class="fq" data-q="${f.k}" aria-label="Was ist das, wo finde ich es?">?</button>` : ''}</span><span class="fi">${inp}${f.u ? `<span class="fu">${f.u}</span>` : ''}</span></label>`);
+    if (hp) html.push(`<p class="fhelp" id="h_${f.k}" hidden><b>Was:</b> ${hp.was}<br><b>Wo:</b> ${hp.wo}</p>`);
   });
   if (foldOpen) html.push('</details>');
   html.push(`<datalist id="matlist">${matList.map(m => `<option value="${esc(m)}">`).join('')}</datalist></form>`);
@@ -187,6 +190,7 @@ export function renderForm(el, type, values, matList) {
     T.fields.forEach((f, fi) => { const n = form.querySelector(`[data-fi="${fi}"]`); if (n && f.when) n.hidden = !f.when(cur); });
   };
   form.addEventListener('change', refresh); form.addEventListener('input', e => { if (e.target.type === 'checkbox') refresh(); });
+  form.addEventListener('click', e => { const q = e.target.closest('.fq'); if (q) { e.preventDefault(); const h = form.querySelector('#h_' + q.dataset.q); h.hidden = !h.hidden; } });
   return form;
 }
 export function readForm(el, type) {
