@@ -6,6 +6,7 @@ import { findMaterial } from './core.js';
 const TYPE_WORDS = {
   dauer: ['dauer', 'dauerfestigkeit', 'df', 'festigkeit', 'festigkeitslehre'],
   passfeder: ['passfeder', 'pf', 'wnv'],
+  keilwelle: ['keilwelle', 'kw', 'profilwelle'],
   press: ['press', 'pressverband', 'pv', 'querpressverband'],
   lager: ['lager', 'wälzlager', 'waelzlager', 'wl'],
   bolzen: ['bolzen', 'bolzenverbindung'],
@@ -14,6 +15,7 @@ const TYPE_WORDS = {
 const ALIAS = {
   dauer: { werkstoff: 'mat', stoff: 'mat', roh: 'dRoh', r: 'R' },
   passfeder: { t: 'tN', nabe: 'matN', welle: 'matW', feder: 'matP', passfeder: 'matP', dn: 'DN', nl: 'NL', tmax: 'Tmax' },
+  keilwelle: { nabe: 'matN', welle: 'matW', profil: 'code', l: 'L', t: 'tN' },
   press: { nabe: 'matA', aussen: 'matA', außen: 'matA', welle: 'matI', innen: 'matI', df: 'DF', d: 'DF', lf: 'lF', l: 'lF', daa: 'DAa', da: 'DAa', dii: 'DIi', di: 'DIi', h: 'holeGrade' },
   lager: { lh: 'Lh', l10h: 'Lh', l10: 'L10req', d: 'DR', c0: 'C0' },
   bolzen: { bolzen: 'matB', gabel: 'matG', stange: 'matS', ts: 'tS', tg: 'tG' },
@@ -74,6 +76,7 @@ export function parseCommand(q, D) {
     const notch = byKey.notch && (Object.keys(NOTCHES).find(k => k.toLowerCase() === lo) || NOTCH_WORDS[lo]);
     if (notch) { values.notch = notch; used.push(NOTCHES[notch]); continue; }
     if (type === 'lager' && /^\d{4,5}$/.test(t)) { values.code = t; used.push('Lager ' + t); continue; }
+    if (type === 'keilwelle' && /^\d{1,2}[x×*]\d{2,3}[x×*]\d{2,3}$/i.test(t)) { values.code = t; used.push('Profil ' + t); continue; }
     const sel = fields.find(f => f.t === 'sel' && f.o.some(([k]) => k.length > 2 && k.toLowerCase() === lo));
     if (sel) { values[sel.k] = sel.o.find(([k]) => k.toLowerCase() === lo)[0]; used.push(lo); continue; }
     const mat = findMaterial(D, t);

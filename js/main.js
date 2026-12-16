@@ -2,7 +2,7 @@ import { getMeta, importZip, clearAll, fileKeys } from './store.js';
 import { Viewer } from './viewer.js';
 import { SOLVERS, bearingData } from './solvers.js';
 import { TASKS, renderForm, readForm } from './forms.js';
-import { parseTask } from './parse.js';
+import { parseTask, typeHint } from './parse.js';
 import { renderHelp, LIMITS } from './helpers.js';
 import { esc, makeRefs, materialNames, findMaterial, TAB } from './core.js';
 import { parseCommand } from './command.js';
@@ -15,8 +15,13 @@ let D = null, type = 'dauer', lastResult = null;
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('kle:' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('kle:' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
 const values = store.get('values', {});
 const viewer = new Viewer($('#viewer'), () => D);
+const viewer2 = new Viewer($('#viewer2'), () => D); // rechte Hälfte: Lösung zur Aufgabe
+$('#viewer2 .vbar').insertAdjacentHTML('afterbegin', '<button class="b" id="v2close">Lösung schließen</button>');
+const split = on => { $('#vwrap').classList.toggle('split', on); $('#viewer2').hidden = !on; };
+$('#v2close').addEventListener('click', () => split(false));
+async function openSolution(r, focus = true) { split(true); await viewer2.open(r, { focus }); }
 
-const TYPES = [['dauer', 'Dauerfestigkeit'], ['passfeder', 'Passfeder'], ['press', 'Pressverband'], ['lager', 'Wälzlager'], ['bolzen', 'Bolzen'], ['passung', 'Passung'], ['tz', 'Zeichnen', 1], ['km', 'Methodik', 1], ['grenzen', 'Hinweise', 1]];
+const TYPES = [['dauer', 'Dauerfestigkeit'], ['passfeder', 'Passfeder'], ['keilwelle', 'Keilwelle'], ['press', 'Pressverband'], ['lager', 'Wälzlager'], ['bolzen', 'Bolzen'], ['passung', 'Passung'], ['tz', 'Zeichnen', 1], ['km', 'Methodik', 1], ['grenzen', 'Hinweise', 1]];
 
 // ---------- side panel ----------
 function setPane(p) {
@@ -120,6 +125,7 @@ const HELP = `<div class="pp-sec">So funktioniert die Suche</div>
   <p><b>Rechnen:</b> Art der Rechnung, dann Werte mit =, Belastung mit w, s oder st</p>
   <p class="pp-ex">dauer d=90 D=100 Mb=782 w T=3200 s S275JR quernut rz=16</p>
   <p class="pp-ex">passfeder d=50 T=200 ka=1,3 nabe=GJL-100 feder=E295 t=50</p>
+  <p class="pp-ex">keilwelle 10x23x29 L=20 Tmax=175 nabe=GS200 welle=34Cr4</p>
   <p class="pp-ex">lager 6208 Fr=2,5 n=229 Lh=50000</p>
   <p class="pp-ex">press T=350 DF=36 lF=28 DAa=70 aussen=S355J2 innen=E335</p>
   <p class="pp-ex">bolzen F=12000 ka=1,2 tS=20 tG=12 &nbsp; · &nbsp; H7/s6 36</p>
@@ -133,12 +139,8 @@ function showPop(html) {
 const hidePop = () => { $('#pop').hidden = true; };
 document.addEventListener('pointerdown', e => { if (!$('#pop').hidden && !e.target.closest('#pop, #quick')) hidePop(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') hidePop(); });
-$('#pop').addEventListener('click', e => {
-  if (e.target.closest('.pp-x')) return hidePop();
-  const a = e.target.closest('[data-act]'); if (!a) return;
-  $('.app').classList.remove('noside'); $('#btnSide').setAttribute('aria-expanded', 'true');
-  setPane(a.dataset.act); hidePop();
-});
+$('#pop').addEventListener('click', e => { if (e.target.closest('.pp-x')) hidePop(); });
+document.addEventListener('click', e => { const a = e.target.closest('[data-act]'); if (a) { showSide(a.dataset.act); hidePop(); } });
 function runCommand(cmd) {
   saveForm(); type = cmd.type; store.set('type', type);
   values[type] = cmd.values; showType(); saveForm(); // Formular ergänzt die Standardwerte
@@ -155,23 +157,57 @@ function runCommand(cmd) {
     ${R.map(r => `<button class="pp-hit" data-ref='${esc(JSON.stringify(r))}'>${r.label}</button>`).join('')}
     <div class="pp-btns"><button class="b" data-act="steps">Rechenweg</button><button class="b" data-act="task">Werte ändern</button></div>`);
 }
+// Aufgabe öffnen: links die Aufgabe, rechts die vorhandene Lösung; fehlt sie, rechnet die App selbst
+async function openTask(h) {
+  await viewer.open({ doc: h.doc, page: h.page, label: h.label });
+  viewer2.clear();
+  if (h.sol.length) { await openSolution(h.sol[0]); for (const s of h.sol.slice(1)) openSolution(s, false); } else split(false);
+  if (h.text) generate(h);
+}
+function generate(h) {
+  const hint = typeHint(h.label, h.text, D), r = parseTask(h.text, D, hint || undefined);
+  const has = h.sol.length > 0;
+  if (!SOLVERS[r.type]) {
+    if (has) return;
+    $('#pSteps').innerHTML = `<div class="gen">Zu dieser Aufgabe gibt es keine Musterlösung, und für diese Aufgabenart${r.type ? ` (${esc(r.type)})` : ''} kann die App nicht selbst rechnen. Unten stehen ähnliche Aufgaben mit Lösung.</div><div id="similar" class="pad muted">Suche ähnliche Aufgaben …</div>`;
+    showSide('steps');
+    findTasks(h.text, 12).then(hs => {
+      const sim = hs.filter(x => x.sol.length && x.label !== h.label).slice(0, 5);
+      $('#similar').innerHTML = sim.length ? sim.map(x => `<div class="pp-res"><div><b class="pp-pct">${Math.round(x.score * 100)} %</b> ${esc(x.label)}</div><div class="pp-snip">${esc(x.snippet.replace(/[\x00-\x1f]/g, '').trim())}</div><div class="pp-btns"><button class="b" data-task='${esc(JSON.stringify(x))}'>Aufgabe + Lösung öffnen</button></div></div>`).join('') : 'Keine ähnliche Aufgabe mit Lösung gefunden.';
+    });
+    return;
+  }
+  saveForm(); type = r.type; store.set('type', type);
+  values[type] = r.values; showType(); saveForm(); // Formular ergänzt Standardwerte
+  solve(values[type], { autoOpen: false });
+  const st = lastResult;
+  $('#pSteps').insertAdjacentHTML('afterbegin', `<div class="gen"><b>${has ? 'Rechenweg der App' : 'Lösung von der App berechnet'}</b> – ${has ? 'zum Vergleich mit der Lösung aus dem Buch bzw. der Musterlösung.' : 'zu dieser Aufgabe gibt es keine Musterlösung.'}
+    Aus dem Aufgabentext übernommen: ${r.found.map(esc).join(', ') || 'nichts'}.${st.warnings.length ? ' <b>Fehlende oder unsichere Werte (meist aus der Zeichnung) unter „Werte ändern“ ergänzen.</b>' : ''}
+    <div class="pp-btns"><button class="b" data-act="task">Werte ändern</button></div></div>`);
+  if (!has) showSide('steps');
+}
+function showSide(pane) { $('.app').classList.remove('noside'); $('#btnSide').setAttribute('aria-expanded', 'true'); setPane(pane); }
+let lastHits = [], lastPop = '';
 async function runSearch(q) {
   showPop('<div class="pp-sec">Suche …</div>');
   let hits;
   try { hits = await findTasks(q); } catch (e) { return showPop(`<div class="pp-warn">${esc(e.message || e)}</div>`); }
   if (!hits.length) return showPop(`<div class="pp-warn">Keine passende Aufgabe gefunden. Ein paar Wörter mehr abtippen hilft.</div>${HELP}`);
-  const R = h => ({ doc: h.doc, page: h.page, label: h.label });
-  showPop(`<div class="pp-sec">Treffer</div>${hits.map(h => `<div class="pp-res">
-      <div><b class="pp-pct">${Math.round(h.score * 100)} %</b> ${esc(h.label)}</div>
-      <div class="pp-snip">${esc(h.snippet.replace(/[\x00-\x1f]/g, '').trim())}</div>
-      <div class="pp-btns"><button class="b" data-ref='${esc(JSON.stringify(R(h)))}'>Aufgabe</button>${h.sol.map(s => `<button class="b" data-ref='${esc(JSON.stringify(s))}'>${esc(s.label)}</button>`).join('')}</div></div>`).join('')}`);
+  lastHits = hits;
+  lastPop = `<div class="pp-sec">Treffer – tippen öffnet Aufgabe und Lösung</div>${hits.map((h, i) => `<button class="pp-res pp-open" data-hit="${i}">
+      <span class="pp-l"><b class="pp-pct">${Math.round(h.score * 100)} %</b> ${esc(h.label)}</span>
+      <span class="pp-snip">${esc(h.snippet.replace(/[\x00-\x1f]/g, '').trim())}</span>
+      <span class="pp-snip">${h.sol.length ? 'Lösung: ' + h.sol.map(s => esc(s.label)).join(', ') : h.kind === 'page' ? 'Buch- oder Folienseite' : 'keine Musterlösung – die App rechnet selbst, wenn möglich'}</span></button>`).join('')}`;
+  showPop(lastPop);
   const best = hits[0], key = h => h.snippet.toLowerCase().replace(/[^a-zäöüß]/g, '').slice(0, 40);
   const other = hits.find(h => key(h) !== key(best)); // dieselbe Aufgabe aus anderer Auflage zählt nicht als Konkurrenz
-  if (best.score >= 0.9 || (best.score >= 0.7 && best.score - (other?.score || 0) >= 0.15)) { // klarer Treffer: Aufgabe und Lösung gleich aufschlagen
-    await viewer.open(R(best));
-    for (const s of best.sol) viewer.open(s, { focus: false });
-  }
+  if (best.score >= 0.9 || (best.score >= 0.7 && best.score - (other?.score || 0) >= 0.15)) { hidePop(); await openTask(best); } // klarer Treffer
 }
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-hit], [data-task]'); if (!b) return;
+  const h = b.dataset.hit != null ? lastHits[+b.dataset.hit] : JSON.parse(b.dataset.task);
+  hidePop(); openTask(h);
+});
 $('#quick').addEventListener('submit', async e => {
   e.preventDefault(); if (!D) return showData();
   const q = $('#q').value.trim();
@@ -182,7 +218,7 @@ $('#quick').addEventListener('submit', async e => {
   if (q.split(/\s+/).length >= 3) return runSearch(q);
   showPop(`<div class="pp-warn">Nicht erkannt.</div>${HELP}`);
 });
-$('#q').addEventListener('focus', () => { if (D && !$('#q').value) showPop(HELP); });
+$('#q').addEventListener('focus', () => { if (D && !$('#q').value) showPop(HELP); else if (D && lastPop) showPop(lastPop); });
 
 // ---------- photo / text ----------
 async function runOCR(file) {
@@ -215,7 +251,7 @@ $('#btnParse').addEventListener('click', () => { if (!D) return showData(); pars
 void 0;
 
 // ---------- data dialog ----------
-const APP_V = '10';
+const APP_V = '12';
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = /iPad|iPhone/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function showData(first) {

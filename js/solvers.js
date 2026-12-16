@@ -262,6 +262,39 @@ export function solveDauer(inp, D) {
 }
 
 // ======================= 2) Passfeder (Methode C) =======================
+// p_zul des schwächsten Werkstoffs (Methode C, TB 12-1b) – für Passfeder und Keilwelle
+function pzulFor(st, R, D, inp, items, d, id, NL) {
+  st.add(id, 'Zulässige Flächenpressung p<sub>zul</sub> (schwächster Werkstoff)');
+  const parts = [];
+  const tryPart = (label, name, dk, isHub) => {
+    if (!name) return;
+    const m = findMaterial(D, name);
+    if (!m) { st.warn(`Werkstoff „${esc(name)}“ (${label}) nicht gefunden.`); return; }
+    const brittle = m.kind === 'cast' && m.group === 'GJL';
+    let dd = dk, rule = '';
+    if (isHub && has(inp.tN)) { const e = dEquivalent(m, num(inp.tN)); dd = e.d; rule = `gleichwertiger Ø (TB 3-11e): ${e.rule} = ${fmt(dd)} mm`; }
+    else if (isHub && has(inp.DN)) { const t = (num(inp.DN) - d) / 2; const e = dEquivalent(m, t); dd = e.d; rule = `t = (D<sub>N</sub> − d)/2 = ${fmt(t)} mm → ${e.rule} = ${fmt(dd)} mm`; }
+    const kt = Kt(m, dd, brittle ? 'Rm' : 'Re');
+    const SF = has(inp.SF) ? num(inp.SF) : 1.1;
+    const base = brittle ? m.Rm : (m.Re || m.Rm);
+    const pz = kt.K * base / SF;
+    parts.push({ label, m, pz, brittle });
+    st.row(`<b>${label}</b> ${esc(m.name)}: ${rule ? rule + '; ' : ''}K<sub>t</sub> = ${fmt(kt.K, 3)} (${kt.curve}) → p<sub>zul</sub> = K<sub>t</sub>·${brittle ? 'R<sub>m,N</sub>/S<sub>B</sub>' : 'R<sub>e,N</sub>/S<sub>F</sub>'} = ${fmt(kt.K, 3)}·${fmt(base)}/${fmt(SF)} = <b>${fmt(pz)}</b> N/mm²`);
+    st.ref(R.tb(m.kind === 'cast' ? '1-2' : '1-1', m.name, [base], `RM TB ${m.kind === 'cast' ? '1-2' : '1-1'} – ${m.name}`));
+  };
+  for (const it of items) tryPart(...it);
+  st.ref(R.tb('12-1', null, null, 'RM TB 12-1b (S<sub>F</sub> = S<sub>B</sub> ≈ 1,1 bei Methode C)'));
+  st.ref(R.tb('3-11', null, null, 'RM TB 3-11 (K<sub>t</sub>, gleichwertiger Ø)'));
+  let pzul = has(inp.pzul) ? num(inp.pzul) : NaN, weak = 'manuell';
+  if (!has(inp.pzul) && parts.length) { const w = parts.reduce((a, b) => a.pz <= b.pz ? a : b); pzul = w.pz; weak = w.label + ' (' + w.m.name + ')'; }
+  if (!has(pzul)) { st.warn('p<sub>zul</sub> nicht bestimmbar – Werkstoffe oder p<sub>zul</sub> angeben.'); return null; }
+  st.row(`Maßgebend (kleinster Wert): <b>${esc(weak)}</b> → p<sub>zul</sub> = <b>${fmt(pzul)}</b> N/mm²`);
+  const anyBrittle = parts.some(p => p.brittle && p.pz === pzul);
+  let fL = 1;
+  if (has(NL)) { fL = Math.max(1, (anyBrittle ? 1.6 : 1.8) - 0.1 * lg(NL)); st.row(eq(s('f', 'L'), `${anyBrittle ? '1,6' : '1,8'} − 0,1·lg(N<sub>L</sub>)`, `N<sub>L</sub> = ${fmt(NL)}`, fL, '', 2) + ' (TB 12-2d, nur statischer Nachweis)'); st.ref(R.tb('12-2', null, null, 'RM TB 12-2d (f<sub>L</sub>)')); }
+  return { pzul, weak, fL };
+}
+
 export function solvePassfeder(inp, D) {
   const st = new Steps(), R = makeRefs(D);
   const d = num(inp.d);
@@ -282,36 +315,9 @@ export function solvePassfeder(inp, D) {
   const Teq = has(Tn) ? KA * Tn : NaN;
   const NL = has(inp.NL) ? num(inp.NL) : NaN;
 
-  st.add('3.2', 'Zulässige Flächenpressung p<sub>zul</sub> (schwächster Werkstoff)');
-  const parts = [];
-  const tryPart = (label, name, dk, isHub) => {
-    if (!name) return;
-    const m = findMaterial(D, name);
-    if (!m) { st.warn(`Werkstoff „${esc(name)}“ (${label}) nicht gefunden.`); return; }
-    const brittle = m.kind === 'cast' && m.group === 'GJL';
-    let dd = dk, rule = '';
-    if (isHub && has(inp.tN)) { const e = dEquivalent(m, num(inp.tN)); dd = e.d; rule = `gleichwertiger Ø (TB 3-11e): ${e.rule} = ${fmt(dd)} mm`; }
-    else if (isHub && has(inp.DN)) { const t = (num(inp.DN) - d) / 2; const e = dEquivalent(m, t); dd = e.d; rule = `t = (D<sub>N</sub> − d)/2 = ${fmt(t)} mm → ${e.rule} = ${fmt(dd)} mm`; }
-    const kt = Kt(m, dd, brittle ? 'Rm' : 'Re');
-    const SF = has(inp.SF) ? num(inp.SF) : 1.1;
-    const base = brittle ? m.Rm : (m.Re || m.Rm);
-    const pz = kt.K * base / SF;
-    parts.push({ label, m, pz, brittle });
-    st.row(`<b>${label}</b> ${esc(m.name)}: ${rule ? rule + '; ' : ''}K<sub>t</sub> = ${fmt(kt.K, 3)} (${kt.curve}) → p<sub>zul</sub> = K<sub>t</sub>·${brittle ? 'R<sub>m,N</sub>/S<sub>B</sub>' : 'R<sub>e,N</sub>/S<sub>F</sub>'} = ${fmt(kt.K, 3)}·${fmt(base)}/${fmt(SF)} = <b>${fmt(pz)}</b> N/mm²`);
-    st.ref(R.tb(m.kind === 'cast' ? '1-2' : '1-1', m.name, [base], `RM TB ${m.kind === 'cast' ? '1-2' : '1-1'} – ${m.name}`));
-  };
-  tryPart('Welle', inp.matW, d, false);
-  tryPart('Passfeder', inp.matP, row.h, false);
-  tryPart('Nabe', inp.matN, d, true);
-  st.ref(R.tb('12-1', null, null, 'RM TB 12-1b (S<sub>F</sub> = S<sub>B</sub> ≈ 1,1 bei Methode C)'));
-  st.ref(R.tb('3-11', null, null, 'RM TB 3-11 (K<sub>t</sub>, gleichwertiger Ø)'));
-  let pzul = has(inp.pzul) ? num(inp.pzul) : NaN, weak = 'manuell';
-  if (!has(inp.pzul) && parts.length) { const w = parts.reduce((a, b) => a.pz <= b.pz ? a : b); pzul = w.pz; weak = w.label + ' (' + w.m.name + ')'; }
-  if (!has(pzul)) { st.warn('p<sub>zul</sub> nicht bestimmbar – Werkstoffe oder p<sub>zul</sub> angeben.'); return st; }
-  st.row(`Maßgebend (kleinster Wert): <b>${esc(weak)}</b> → p<sub>zul</sub> = <b>${fmt(pzul)}</b> N/mm²`);
-  const anyBrittle = parts.some(p => p.brittle && p.pz === pzul);
-  let fL = 1;
-  if (has(NL)) { fL = Math.max(1, (anyBrittle ? 1.6 : 1.8) - 0.1 * lg(NL)); st.row(eq(s('f', 'L'), `${anyBrittle ? '1,6' : '1,8'} − 0,1·lg(N<sub>L</sub>)`, `N<sub>L</sub> = ${fmt(NL)}`, fL, '', 2) + ' (TB 12-2d, nur statischer Nachweis)'); st.ref(R.tb('12-2', null, null, 'RM TB 12-2d (f<sub>L</sub>)')); }
+  const pz = pzulFor(st, R, D, inp, [['Welle', inp.matW, d, false], ['Passfeder', inp.matP, row.h, false], ['Nabe', inp.matN, d, true]], d, '3.2', NL);
+  if (!pz) return st;
+  const { pzul, weak, fL } = pz;
   st.answer('3.2a', 'p<sub>zul</sub>', `p<sub>zul</sub> = ${fmt(pzul)} N/mm² (${esc(weak)})${has(NL) ? `, f<sub>L</sub> = ${fmt(fL, 2)}` : ''}`);
 
   // given length?
@@ -517,7 +523,9 @@ export function solveLager(inp, D) {
     st.ref(R.tb('14-2', null, null, 'RM TB 14-2 (Tragzahlen)'));
     st.ref(R.tb('14-1', null, null, 'RM TB 14-1 (Maße)'));
     if (!cands.length) { st.row('<b class="bad">Kein Rillenkugellager der Reihen ' + series.join('/') + ' erfüllt C ≥ C<sub>erf</sub>' + (Number.isFinite(DMax) ? ` und D ≤ ${fmt(DMax)} mm` : '') + '.</b> Andere Lagerart (z. B. Zylinderrollenlager) oder zwei Lager prüfen.'); st.answer('3.1', 'Lager', 'kein passendes Lager', false); return st; }
-    b = cands[0];
+    // mit Axialkraft hängt P über X, Y vom C0 des Lagers ab: erstes Lager nehmen, das mit eigenem P reicht
+    const Pof = c => { if (!(Fa > 0)) return KA * Fr; const r = Math.max(0.025, Math.min(0.5, Fa / c.C0)), e = interp(TAB.RKL.fac, TAB.RKL.e, r); return KA * (Fa / Fr > e ? 0.56 * Fr + interp(TAB.RKL.fac, TAB.RKL.Y, r) * Fa : Fr); };
+    b = cands.find(c => c.C >= Pof(c) * Math.pow(L10req, 1 / p)) || cands[0];
     st.row(`Kandidaten (Bohrung ${has(dReq) ? fmt(dReq) + ' mm' : 'beliebig'}${Number.isFinite(DMax) ? `, D ≤ ${fmt(DMax)} mm` : ''}): ` + cands.slice(0, 4).map(c => `${c.code} (C = ${fmt(c.C)} kN, D = ${fmt(c.D)})`).join(', '));
     st.row(`Gewählt: <b>Rillenkugellager DIN 625 – ${b.code}</b>: d = ${b.d} mm, D = ${fmt(b.D)} mm, B = ${fmt(b.B)} mm, C = ${fmt(b.C)} kN, C<sub>0</sub> = ${fmt(b.C0)} kN`);
     st.answer('3.1', 'Lager', `DIN 625 – ${b.code}: d = ${b.d}, D = ${fmt(b.D)}, B = ${fmt(b.B)} mm, C = ${fmt(b.C)} kN, C<sub>0</sub> = ${fmt(b.C0)} kN`);
@@ -659,5 +667,53 @@ export function solvePassung(inp, D) {
   return st;
 }
 
-export const SOLVERS = { dauer: solveDauer, passfeder: solvePassfeder, press: solvePress, lager: solveLager, bolzen: solveBolzen, passung: solvePassung };
+
+// ======================= Keilwelle (RM 12.2.2, Gl. 12.3, TB 12-3) =======================
+export function parseProfile(code) {
+  const m = String(code || '').match(/(\d{1,2})\s*[x×*\s]\s*(\d{2,3})\s*[x×*\s]\s*(\d{2,3})/);
+  return m ? { n: +m[1], d: +m[2], D: +m[3] } : null;
+}
+export function solveKeilwelle(inp, D) {
+  const st = new Steps(), R = makeRefs(D);
+  const pr = parseProfile(inp.code) || (has(inp.n) && has(inp.d) && has(inp.D) ? { n: num(inp.n), d: num(inp.d), D: num(inp.D) } : null);
+  if (!pr) { st.warn('Keilwellenprofil fehlt (z. B. 10 x 23 x 29 = Anzahl Keile × d × D).'); return st; }
+  const { n, d } = pr, Da = pr.D;
+  st.add('3.1', 'Keilwellen-Daten (TB 12-3a)');
+  const dm = (Da + d) / 2, htr = 0.4 * (Da - d);
+  st.row(`Profil n × d × D = <b>${n} × ${fmt(d)} × ${fmt(Da)}</b> mm (n Keile, Innen-Ø d, Außen-Ø D)`);
+  st.row(eq(s('d', 'm'), '(D + d)/2', `(${fmt(Da)} + ${fmt(d)})/2 mm`, dm, 'mm'));
+  st.row(eq(s('h', 'tr'), '0,4·(D − d)', `0,4·(${fmt(Da)} − ${fmt(d)}) mm`, htr, 'mm') + ' (tragende Keilhöhe mit Fasen, RM zu Gl. 12.3)');
+  st.ref(R.tb('12-3', null, [String(d), String(Da)], 'RM TB 12-3a – Keilwellen-Profil'));
+  st.answer('3.1', 'Keilwellen-Daten', `n = ${n}, d = ${fmt(d)} mm, D = ${fmt(Da)} mm → d<sub>m</sub> = ${fmt(dm)} mm, h<sub>tr</sub> = ${fmt(htr)} mm`);
+  const KA = has(inp.KA) ? num(inp.KA) : 1, Tn = num(inp.T), NL = has(inp.NL) ? num(inp.NL) : NaN;
+  const Tmax = has(inp.Tmax) ? num(inp.Tmax) : (has(inp.TmaxFactor) && has(Tn) ? num(inp.TmaxFactor) * Tn : NaN);
+  const Teq = has(Tn) ? KA * Tn : NaN;
+  if (!has(Tmax) && !has(Teq)) { st.warn('Drehmoment T bzw. T<sub>max</sub> fehlt.'); return st; }
+  const pz = pzulFor(st, R, D, inp, [['Welle', inp.matW, d, false], ['Nabe', inp.matN, d, true]], d, '3.2', NL);
+  if (!pz) return st;
+  const { pzul, weak, fL } = pz;
+  const phi = 0.75, L = num(inp.L);
+  st.add('3.2', 'Festigkeitsnachweis: Flächenpressung (Gl. 12.3)');
+  st.ref(R.eq('12.3', '(Keilwelle)'));
+  const cases = [];
+  if (has(Tmax)) cases.push({ T: Tmax, lim: fL * pzul, lab: `statisch, T<sub>max</sub> = ${fmt(Tmax)} Nm`, k: 's' });
+  if (has(Teq)) cases.push({ T: Teq, lim: pzul, lab: `dynamisch, T = K<sub>A</sub>·T<sub>nenn</sub> = ${fmt(Teq)} Nm`, k: 'd' });
+  if (has(L)) for (const c of cases) {
+    const p = 2 * c.T * 1000 / (dm * L * htr * phi * n), ok = p <= c.lim;
+    st.row(`${c.lab}: ` + eq(s('p', 'm'), '2·T/(d<sub>m</sub>·L·h<sub>tr</sub>·0,75·n)', `2·${fmt(c.T * 1000)}/(${fmt(dm)}·${fmt(L)}·${fmt(htr)}·0,75·${n})`, p, 'N/mm²') + ` ${ok ? '≤' : '>'} ${fmt(c.lim)} → <b class="${ok ? 'ok' : 'bad'}">${ok ? 'erfüllt' : 'nicht erfüllt'}</b>`);
+    st.answer('3.2' + c.k, 'Flächenpressung ' + (c.k === 's' ? 'statisch' : 'dynamisch'), `p<sub>m</sub> = ${fmt(p)} N/mm² ${ok ? '≤' : '>'} p<sub>zul</sub> = ${fmt(c.lim)} N/mm² (${esc(weak)})`, ok);
+  } else st.row('Tragende Länge L fehlt – nur Mindestlänge berechnet.');
+  st.add('3.3', 'Mindest-Profillänge');
+  for (const c of cases) {
+    const Lmin = 2 * c.T * 1000 / (dm * htr * phi * n * c.lim);
+    st.row(`${c.lab}: ` + eq(s('L', 'min'), '2·T/(d<sub>m</sub>·h<sub>tr</sub>·0,75·n·p<sub>zul</sub>)', `2·${fmt(c.T * 1000)}/(${fmt(dm)}·${fmt(htr)}·0,75·${n}·${fmt(c.lim)})`, Lmin, 'mm'));
+    st.answer('3.3' + c.k, 'Mindest-Profillänge', `L<sub>min</sub> = ${fmt(Lmin)} mm${has(L) ? ` (vorhanden ${fmt(L)} mm)` : ''}`);
+  }
+  if (has(L) && L > 1.3 * d) st.row(`Hinweis: L > 1,3·d = ${fmt(1.3 * d)} mm trägt rechnerisch nicht voll (RM zu Gl. 12.1).`);
+  if (!has(inp.KA) && has(Tn)) st.warn('K<sub>A</sub> nicht angegeben – mit 1 gerechnet. Bei Stößen K<sub>A</sub> aus TB 3-5 wählen.');
+  st.related = relatedExams(D, 'keilwelle'); st.asChapter = '12';
+  return st;
+}
+
+export const SOLVERS = { keilwelle: solveKeilwelle, dauer: solveDauer, passfeder: solvePassfeder, press: solvePress, lager: solveLager, bolzen: solveBolzen, passung: solvePassung };
 export { SHAFT_LETTERS };

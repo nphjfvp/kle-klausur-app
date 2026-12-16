@@ -84,7 +84,16 @@ textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;
 .file{display:inline-flex;align-items:center}
 .found{font-size:14px}
 
-.viewer{display:flex;flex-direction:column;overflow:hidden;background:var(--viewbg)}
+.vwrap{display:grid;grid-template-columns:minmax(0,1fr);min-height:0;height:100%;overflow:hidden}
+.vwrap.split{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media (orientation:portrait){.vwrap.split{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}}
+.v2{border-left:1px solid var(--line)}
+.viewer{display:flex;flex-direction:column;overflow:hidden;background:var(--viewbg);min-height:0}
+.gen{margin:12px 14px;padding:10px 12px;border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:6px;font-size:14px;background:var(--bg)}
+button.pp-open{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;cursor:pointer;font:inherit;color:inherit}
+button.pp-open:hover,button.pp-open:focus-visible{background:var(--bg)}
+.pp-open .pp-l,.pp-open .pp-snip{display:block}
+.pp-open .pp-l{padding:0 14px;font-size:15px}
 .vtabs{display:flex;gap:4px;overflow-x:auto;padding:6px 6px 0;background:var(--panel);border-bottom:1px solid var(--line);scrollbar-width:thin}
 .vtab{display:flex;align-items:center;gap:4px;max-width:260px;flex:none;padding:0 0 0 10px;min-height:40px;border:1px solid var(--line);border-bottom:0;border-radius:6px 6px 0 0;background:var(--bg);cursor:pointer;font-size:13px}
 .vtab span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

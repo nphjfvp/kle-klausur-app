@@ -78,6 +78,24 @@ export const TASKS = {
       { k: 'lGiven', l: 'gezeichnete Länge (Vergleich)', u: 'mm', when: is('mode', 'laenge'), ph: 'optional' },
     ]
   },
+  keilwelle: {
+    title: 'Keilwelle', sub: 'Flächenpressung nach Gl. 12.3, Mindest-Profillänge', fields: [
+      { h: 'Gegeben' },
+      { k: 'code', l: 'Profil n × d × D (TB 12-3)', t: 'txt', ph: 'z. B. 10 x 23 x 29' },
+      { k: 'L', l: 'tragende Profillänge L', u: 'mm' },
+      { k: 'T', l: 'T<sub>nenn</sub>', u: 'Nm' },
+      { k: 'KA', l: 'K<sub>A</sub> (dynamisch: T = K<sub>A</sub>·T<sub>nenn</sub>)', ph: '1' },
+      { k: 'Tmax', l: 'T<sub>max</sub> (statisch)', u: 'Nm', ph: 'optional' },
+      { k: 'TmaxFactor', l: 'oder Lastspitzen = Faktor × T<sub>nenn</sub>', ph: 'z. B. 2,0' },
+      { k: 'NL', l: 'Lastspitzenhäufigkeit N<sub>L</sub>', ph: 'optional' },
+      { h: 'Werkstoffe' },
+      { k: 'matW', l: 'Welle', t: 'mat', def: 'E295' },
+      { k: 'matN', l: 'Nabe', t: 'mat', def: 'GE200' },
+      { k: 'tN', l: 'Nabendicke t', u: 'mm', ph: 'für gleichwertigen Ø' },
+      { k: 'SF', l: 'S<sub>F</sub> bzw. S<sub>B</sub>', ph: '1,1' },
+      { k: 'pzul', l: 'p<sub>zul</sub> manuell', u: 'N/mm²', ph: 'optional' },
+    ]
+  },
   press: {
     title: 'Pressverband', sub: 'zylindrisch, Fugenpressung → Übermaße → Passung', fields: [
       { h: 'Belastung' },

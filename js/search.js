@@ -45,6 +45,6 @@ export async function findTasks(q, max = 8) {
     // Tippfehler: fehlende Wörter mit gleichem Anfang zählen zum Teil
     for (const w of qs) if (w.length >= 5 && !s.has(w) && t.includes(' ' + w.slice(0, 5))) sc += 0.7 * idf(w) / wsum;
     const pr = pairs.length ? pairs.filter(p => t.includes(p)).length / pairs.length : sc;
-    return { score: (0.5 * sc + 0.5 * pr) * (u[2] === 'page' ? 0.97 : 1), doc: u[0], page: u[1], kind: u[2], label: u[3], sol: u[4], snippet: u[5] };
+    return { score: (0.5 * sc + 0.5 * pr) * (u[2] === 'page' ? 0.97 : 1), doc: u[0], page: u[1], kind: u[2], label: u[3], sol: u[4], snippet: u[5], text: u[7] || '' };
   }).sort((a, b) => Math.round(b.score * 50) - Math.round(a.score * 50) || year(b) - year(a)).slice(0, max); // gleich gut: neueste Auflage zuerst
 }
