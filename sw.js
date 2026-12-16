@@ -1,8 +1,8 @@
 // Offline cache for the app shell, PDF.js and the German OCR model. The private PDFs live in IndexedDB.
-const VERSION = 'kle-v7';
+const VERSION = 'kle-v8';
 const FILES = [
   './', 'index.html', 'app.css', 'manifest.webmanifest',
-  'js/main.js', 'js/core.js', 'js/solvers.js', 'js/forms.js', 'js/viewer.js', 'js/store.js', 'js/opfs-worker.js', 'js/parse.js', 'js/ocr.js', 'js/helpers.js',
+  'js/main.js', 'js/core.js', 'js/solvers.js', 'js/forms.js', 'js/viewer.js', 'js/store.js', 'js/opfs-worker.js', 'js/command.js', 'js/search.js', 'js/parse.js', 'js/ocr.js', 'js/helpers.js',
   'vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs',
   'vendor/tesseract/tesseract.min.js', 'vendor/tesseract/worker.min.js',
   'vendor/tesseract/core/tesseract-core-simd-lstm.wasm.js', 'vendor/tesseract/core/tesseract-core-lstm.wasm.js',

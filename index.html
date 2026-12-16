@@ -17,12 +17,12 @@
 </head>
 <body>
 <header class="top">
-  <button id="btnSide" class="b" aria-expanded="true" aria-controls="side">Seitenleiste</button>
+  <button id="btnSide" class="b" aria-expanded="false" aria-controls="side">Seitenleiste</button>
   <h1>Unterlagen</h1>
-  <form id="quick" class="quick" role="search"><input id="q" placeholder="Seite suchen, z. B. TB 3-9, Gl. 3.17, S. 65" aria-label="Seite schnell öffnen" autocapitalize="off" spellcheck="false"><button class="b">Öffnen</button></form>
+  <form id="quick" class="quick" role="search"><input id="q" placeholder="Suchen: TB 3-9, E295, Rechnung oder Aufgabentext" aria-label="Suchen" enterkeyhint="search" autocapitalize="off" spellcheck="false" autocomplete="off"><button class="b">Suchen</button></form>
   <button id="btnData" class="b">Dokumente</button>
 </header>
-<main class="app">
+<main class="app noside">
   <aside id="side" class="side">
     <nav class="stabs" role="tablist">
       <button data-t="task" class="on" role="tab">Eingabe</button>
@@ -49,6 +49,7 @@
   </aside>
   <section id="viewer" class="viewer" aria-label="Dokument"></section>
 </main>
+<div id="pop" class="pop" hidden role="dialog" aria-label="Suchergebnis"></div>
 <div id="dlg" class="dlg" hidden>
   <div class="dlgbox" role="dialog" aria-modal="true" aria-labelledby="dlgT">
     <div class="dlghead"><h2 id="dlgT">Dokumente</h2><button class="b" id="dlgClose" aria-label="Schließen">Schließen</button></div>

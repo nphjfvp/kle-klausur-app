@@ -5,8 +5,10 @@ import { TASKS, renderForm, readForm } from './forms.js';
 import { parseTask } from './parse.js';
 import { renderHelp, LIMITS } from './helpers.js';
 import { esc, makeRefs, materialNames, findMaterial, TAB } from './core.js';
+import { parseCommand } from './command.js';
+import { findTasks, warmUp } from './search.js';
 // Tabellenwerte stehen nur im privaten Datenpaket
-const useData = d => { if (d?.tables) Object.assign(TAB, d.tables); return d; };
+const useData = d => { if (d?.tables) Object.assign(TAB, d.tables); if (d) setTimeout(warmUp, 1500); return d; }; // Suchindex im Hintergrund vorbereiten
 
 const $ = s => document.querySelector(s);
 let D = null, type = 'dauer', lastResult = null;
@@ -102,19 +104,85 @@ async function openRefs(st) {
   for (const r of list.slice(ml ? 0 : 1, 10)) viewer.open(r, { focus: false });
 }
 
-// ---------- quick open ----------
-$('#quick').addEventListener('submit', e => {
-  e.preventDefault(); if (!D) return;
-  const q = $('#q').value.trim(), R = makeRefs(D);
-  let m;
-  if ((m = q.match(/^TB\s*(\d{1,2})\s*[-.]\s*(\d{1,2})/i))) return viewer.open(R.tb(`${m[1]}-${m[2]}`));
-  if ((m = q.match(/^(?:Gl\.?\s*)?\(?(\d{1,2}\.\d{1,2}[a-e]?)\)?$/i))) { const r = R.eq(m[1]); if (r) return viewer.open(r); }
-  if ((m = q.match(/^(?:S\.?|Seite)\s*(\d{1,4})$/i))) { const n = +m[1]; const pdf = Object.entries(D.rmPrinted).find(([p, v]) => v === n && +p < 1027); if (pdf) return viewer.open({ doc: 'rm', page: +pdf[0], label: `RM Lehrbuch S. ${n}` }); }
-  if ((m = q.match(/^TB-?S\.?\s*(\d{1,3})$/i))) { const n = +m[1]; const pdf = Object.entries(D.rmPrinted).find(([p, v]) => v === n && +p >= 990); if (pdf) return viewer.open({ doc: 'rm', page: +pdf[0], label: `RM Tabellenbuch S. ${n}` }); }
-  if ((m = q.match(/^(6[0-4]\d{2})$/))) { const b = bearingData(D, m[1]); return viewer.open(R.tb('14-2', b?.kz, b ? [String(b.C).replace('.', ','), String(b.C0).replace('.', ',')] : [], `RM TB 14-2 – ${m[1]}`)); }
-  const mat = findMaterial(D, q); if (mat) return viewer.open(R.tb(mat.kind === 'cast' ? '1-2' : '1-1', mat.name, [mat.Rm], `RM ${mat.kind === 'cast' ? 'TB 1-2' : 'TB 1-1'} – ${mat.name}`));
-  $('#q').setCustomValidity('Nicht erkannt: TB 3-9, Gl. 3.17, S. 65, TB-S. 81, 6208 oder Werkstoff'); $('#q').reportValidity(); setTimeout(() => $('#q').setCustomValidity(''), 2500);
+// ---------- Suchzeile: Seiten öffnen, Kurzbefehle rechnen, Aufgabentext suchen ----------
+function quickOpen(q) {
+  const R = makeRefs(D); let m;
+  if ((m = q.match(/^TB\s*(\d{1,2})\s*[-.]\s*(\d{1,2})/i))) return viewer.open(R.tb(`${m[1]}-${m[2]}`)), true;
+  if ((m = q.match(/^(?:Gl\.?\s*)?\(?(\d{1,2}\.\d{1,2}[a-e]?)\)?$/i))) { const r = R.eq(m[1]); if (r) return viewer.open(r), true; }
+  if ((m = q.match(/^(?:S\.?|Seite)\s*(\d{1,4})$/i))) { const n = +m[1]; const pdf = Object.entries(D.rmPrinted).find(([p, v]) => v === n && +p < 1027); if (pdf) return viewer.open({ doc: 'rm', page: +pdf[0], label: `RM Lehrbuch S. ${n}` }), true; }
+  if ((m = q.match(/^TB-?S\.?\s*(\d{1,3})$/i))) { const n = +m[1]; const pdf = Object.entries(D.rmPrinted).find(([p, v]) => v === n && +p >= 990); if (pdf) return viewer.open({ doc: 'rm', page: +pdf[0], label: `RM Tabellenbuch S. ${n}` }), true; }
+  if ((m = q.match(/^(6[0-4]\d{2})$/))) { const b = bearingData(D, m[1]); return viewer.open(R.tb('14-2', b?.kz, b ? [String(b.C).replace('.', ','), String(b.C0).replace('.', ',')] : [], `RM TB 14-2 – ${m[1]}`)), true; }
+  const mat = findMaterial(D, q); if (mat) return viewer.open(R.tb(mat.kind === 'cast' ? '1-2' : '1-1', mat.name, [mat.Rm], `RM ${mat.kind === 'cast' ? 'TB 1-2' : 'TB 1-1'} – ${mat.name}`)), true;
+  return false;
+}
+const HELP = `<div class="pp-sec">So funktioniert die Suche</div>
+  <div class="pp-help"><p><b>Seite öffnen:</b> TB 3-9, Gl. 3.17, S. 65, TB-S. 81, 6208, E295</p>
+  <p><b>Rechnen:</b> Art der Rechnung, dann Werte mit =, Belastung mit w, s oder st</p>
+  <p class="pp-ex">dauer d=90 D=100 Mb=782 w T=3200 s S275JR quernut rz=16</p>
+  <p class="pp-ex">passfeder d=50 T=200 ka=1,3 nabe=GJL-100 feder=E295 t=50</p>
+  <p class="pp-ex">lager 6208 Fr=2,5 n=229 Lh=50000</p>
+  <p class="pp-ex">press T=350 DF=36 lF=28 DAa=70 aussen=S355J2 innen=E335</p>
+  <p class="pp-ex">bolzen F=12000 ka=1,2 tS=20 tG=12 &nbsp; · &nbsp; H7/s6 36</p>
+  <p><b>Aufgabe wiederfinden:</b> die ersten ein, zwei Sätze der Aufgabe abtippen</p></div>`;
+function showPop(html) {
+  const p = $('#pop'), r = $('#q').getBoundingClientRect();
+  p.innerHTML = `<button class="pp-x" aria-label="Schließen">×</button>${html}`;
+  p.style.left = Math.max(8, Math.min(r.left, innerWidth - Math.min(680, innerWidth - 16) - 8)) + 'px';
+  p.hidden = false;
+}
+const hidePop = () => { $('#pop').hidden = true; };
+document.addEventListener('pointerdown', e => { if (!$('#pop').hidden && !e.target.closest('#pop, #quick')) hidePop(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') hidePop(); });
+$('#pop').addEventListener('click', e => {
+  if (e.target.closest('.pp-x')) return hidePop();
+  const a = e.target.closest('[data-act]'); if (!a) return;
+  $('.app').classList.remove('noside'); $('#btnSide').setAttribute('aria-expanded', 'true');
+  setPane(a.dataset.act); hidePop();
 });
+function runCommand(cmd) {
+  saveForm(); type = cmd.type; store.set('type', type);
+  values[type] = cmd.values; showType(); saveForm(); // Formular ergänzt die Standardwerte
+  solve(values[type]);
+  const st = lastResult, R = [];
+  for (const s of st.steps) for (const r of s.refs) if (R.length < 8 && !R.some(x => x.label === r.label)) R.push(r);
+  const ml = st.related?.filter(r => !r.noML).slice(0, 2) || [];
+  showPop(`<div class="pp-sec">${TASKS[type].title}</div>
+    ${st.answers.map(a => `<div class="pp-row"><span class="pp-id">${esc(a.id.replace(/[a-z]$/, ''))}</span><span class="${a.ok === false ? 'bad' : ''}">${a.label}: ${a.html}</span></div>`).join('')}
+    ${st.warnings.map(w => `<div class="pp-warn">${w}</div>`).join('')}
+    ${cmd.unknown.length ? `<div class="pp-warn">Nicht verstanden: ${cmd.unknown.map(esc).join(', ')}</div>` : ''}
+    <div class="pp-sec">Seiten</div>
+    ${ml.map(r => `<button class="pp-hit" data-ref='${esc(JSON.stringify({ doc: r.doc, page: r.page, label: `${r.exam} Lösung A${r.n}` }))}'>${r.exam} Lösung A${r.n}</button>`).join('')}
+    ${R.map(r => `<button class="pp-hit" data-ref='${esc(JSON.stringify(r))}'>${r.label}</button>`).join('')}
+    <div class="pp-btns"><button class="b" data-act="steps">Rechenweg</button><button class="b" data-act="task">Werte ändern</button></div>`);
+}
+async function runSearch(q) {
+  showPop('<div class="pp-sec">Suche …</div>');
+  let hits;
+  try { hits = await findTasks(q); } catch (e) { return showPop(`<div class="pp-warn">${esc(e.message || e)}</div>`); }
+  if (!hits.length) return showPop(`<div class="pp-warn">Keine passende Aufgabe gefunden. Ein paar Wörter mehr abtippen hilft.</div>${HELP}`);
+  const R = h => ({ doc: h.doc, page: h.page, label: h.label });
+  showPop(`<div class="pp-sec">Treffer</div>${hits.map(h => `<div class="pp-res">
+      <div><b class="pp-pct">${Math.round(h.score * 100)} %</b> ${esc(h.label)}</div>
+      <div class="pp-snip">${esc(h.snippet)}</div>
+      <div class="pp-btns"><button class="b" data-ref='${esc(JSON.stringify(R(h)))}'>Aufgabe</button>${h.sol.map(s => `<button class="b" data-ref='${esc(JSON.stringify(s))}'>${esc(s.label)}</button>`).join('')}</div></div>`).join('')}`);
+  const best = hits[0], nr = h => h.label.split('Aufgabe ')[1];
+  const other = hits.find(h => h !== best && (!nr(h) || nr(h) !== nr(best))); // dieselbe Aufgabe aus anderer Auflage zählt nicht als Konkurrenz
+  if (best.score >= 0.9 || (best.score >= 0.7 && best.score - (other?.score || 0) >= 0.15)) { // klarer Treffer: Aufgabe und Lösung gleich aufschlagen
+    await viewer.open(R(best));
+    for (const s of best.sol) viewer.open(s, { focus: false });
+  }
+}
+$('#quick').addEventListener('submit', async e => {
+  e.preventDefault(); if (!D) return showData();
+  const q = $('#q').value.trim();
+  if (!q || q === '?') return showPop(HELP);
+  const cmd = parseCommand(q, D);
+  if (cmd) return runCommand(cmd);
+  if (q.split(/\s+/).length < 4 && quickOpen(q)) return hidePop();
+  if (q.split(/\s+/).length >= 3) return runSearch(q);
+  showPop(`<div class="pp-warn">Nicht erkannt.</div>${HELP}`);
+});
+$('#q').addEventListener('focus', () => { if (D && !$('#q').value) showPop(HELP); });
 
 // ---------- photo / text ----------
 async function runOCR(file) {
@@ -147,7 +215,7 @@ $('#btnParse').addEventListener('click', () => { if (!D) return showData(); pars
 void 0;
 
 // ---------- data dialog ----------
-const APP_V = '7';
+const APP_V = '8';
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = /iPad|iPhone/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function showData(first) {
