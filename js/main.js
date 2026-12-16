@@ -147,7 +147,7 @@ $('#btnParse').addEventListener('click', () => { if (!D) return showData(); pars
 void 0;
 
 // ---------- data dialog ----------
-const APP_V = '3';
+const APP_V = '4';
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = /iPad|iPhone/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function showData(first) {
