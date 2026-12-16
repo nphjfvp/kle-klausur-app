@@ -146,7 +146,10 @@ export async function importZip(file, onProgress) {
       else {
         onProgress?.(done / total, e.name + ' wird gespeichert …');
         try { await save(e.name, blob); }
-        catch (err) { throw new Error(`Speichern von ${e.name} ${err?.message === 'hängt' ? 'hängt' : 'fehlgeschlagen: ' + (err?.message || err?.name || err)} [${useOpfs ? 'Dateispeicher' : 'IndexedDB-Stücke, Dateispeicher: ' + opfsWhy}]${await storageInfo()}. App ganz schließen (nach oben wischen), neu öffnen und das Paket nochmal wählen – bereits Gespeichertes wird übersprungen.`); }
+        catch (err) {
+          const msg = err?.message || err?.name || String(err), full = /Failed to write|Quota|space|voll/i.test(msg);
+          throw new Error(`Speichern von ${e.name} ${msg === 'hängt' ? 'hängt' : 'fehlgeschlagen: ' + msg} [${useOpfs ? 'Dateispeicher' : 'IndexedDB-Stücke, Dateispeicher: ' + opfsWhy}]${await storageInfo()}. ${full ? 'Wahrscheinlich ist der iPad-Speicher voll: Einstellungen → Allgemein → iPad-Speicher, mindestens 2 GB freimachen, iPad neu starten, dann ' : 'App ganz schließen (nach oben wischen), neu öffnen und '}das Paket nochmal wählen – bereits Gespeichertes wird übersprungen.`);
+        }
       }
       done += e.size; onProgress?.(done / total, e.name + (skipped ? ` (${skipped} schon vorhanden)` : ''));
     }

@@ -11,7 +11,9 @@ self.onmessage = async ({ data: { id, name, blob } }) => {
     await h.truncate(0);
     for (let o = 0; o < blob.size; o += CHUNK) {
       const buf = new Uint8Array(await blob.slice(o, o + CHUNK).arrayBuffer());
-      const n = await h.write(buf, { at: o });
+      let n;
+      try { n = await h.write(buf, { at: o }); }
+      catch (e) { await h.close(); h = await fh.createSyncAccessHandle(); n = await h.write(buf, { at: o }); } // einmal neu ansetzen
       if (n !== buf.length) throw new Error(`nur ${n} von ${buf.length} Bytes geschrieben (Speicher voll?)`);
     }
     await h.flush();
