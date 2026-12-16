@@ -147,7 +147,7 @@ $('#btnParse').addEventListener('click', () => { if (!D) return showData(); pars
 void 0;
 
 // ---------- data dialog ----------
-const APP_V = '4';
+const APP_V = '5';
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = /iPad|iPhone/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function showData(first) {
@@ -164,20 +164,22 @@ function showData(first) {
     <div class="progress" hidden><i></i></div><div id="impState" class="muted"></div>
     ${has ? `<p class="muted">Paket vom ${esc(D.built)} · ${Object.keys(D.docs).length} Dokumente</p><div class="doclist">${Object.values(D.docs).map(d => `<button class="b" data-ref='${esc(JSON.stringify({ doc: d.id, page: 1, label: d.short + ' – ' + d.title }))}'>${esc(d.title)} <span class="muted">(${d.pages} S.)</span></button>`).join('')}</div>` : ''}`;
   $('#zip').addEventListener('change', async e => {
-    const f = e.target.files[0]; if (!f) return;
+    const inp = e.target, f = inp.files[0]; if (!f) return;
+    inp.disabled = true;
     const bar = $('#dlgBody .progress'); bar.hidden = false;
     try {
       D = await importZip(f, (p, name) => { bar.firstChild.style.width = (p * 100).toFixed(1) + '%'; $('#impState').textContent = `${Math.round(p * 100)} % – ${name}`; });
       useData(D);
       $('#impState').textContent = 'Fertig. Alles ist offline gespeichert.';
       showType(); setTimeout(() => { $('#dlg').hidden = true; }, 800);
-    } catch (err) { $('#impState').textContent = 'Fehler: ' + (err.message || err); }
+    } catch (err) { $('#impState').textContent = 'Fehler: ' + (err?.message || err); }
+    finally { inp.value = ''; inp.disabled = false; } // dieselbe Datei nochmal wählbar
   });
   $('#btnWipe')?.addEventListener('click', async () => { await clearAll(); D = null; viewer.clear(); showData(true); });
   void first;
 }
 $('#btnData').addEventListener('click', () => showData());
-$('#dlgClose').addEventListener('click', () => { if (D) $('#dlg').hidden = true; });
+$('#dlgClose').addEventListener('click', () => { $('#dlg').hidden = true; });
 $('#dlg').addEventListener('click', e => { if (e.target.closest('[data-ref]')) $('#dlg').hidden = true; });
 
 // ---------- boot ----------
