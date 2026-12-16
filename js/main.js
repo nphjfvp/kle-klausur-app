@@ -147,6 +147,7 @@ $('#btnParse').addEventListener('click', () => { if (!D) return showData(); pars
 void 0;
 
 // ---------- data dialog ----------
+const APP_V = '3';
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = /iPad|iPhone/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function showData(first) {
@@ -156,9 +157,9 @@ function showData(first) {
   $('#dlgBody').innerHTML = `${has ? '' : `<div class="welcome"><h2>Einmal das Datenpaket laden, dann läuft alles offline.</h2>
     ${isIOS && !standalone ? `<p class="warn">Zuerst in Safari: Teilen-Menü → <b>Zum Home-Bildschirm</b>, dann die App über das neue Symbol öffnen und das Paket dort laden. Safari und die Home-Bildschirm-App haben auf dem iPad getrennten Speicher.</p>` : ''}
     <ol><li>Kopiere <b>KLE_App_Daten.zip</b> vom PC auf das iPad (z. B. USB-C-Stick, OneDrive oder iCloud Drive → App „Dateien“, „Auf meinem iPad“).</li>
-    <li>Tippe unten auf <b>Datenpaket wählen</b> und wähle die ZIP-Datei (ca. 580 MB, dauert etwa eine Minute).</li>
+    <li>Tippe unten auf <b>Datenpaket wählen</b> und wähle die ZIP-Datei (ca. 580 MB, dauert ein paar Minuten). Währenddessen in der App bleiben. Bricht es ab: App schließen, neu öffnen, Paket nochmal wählen – es geht dort weiter, wo es aufgehört hat.</li>
     <li>Danach im Flugmodus testen: Die App muss ohne Internet starten.</li></ol>
-    <p class="muted">Bücher und Klausuren bleiben nur auf diesem Gerät gespeichert.</p></div>`}
+    <p class="muted">Bücher und Klausuren bleiben nur auf diesem Gerät gespeichert. App-Stand ${APP_V}</p></div>`}
     <div class="row"><label class="primary file" style="display:inline-flex;align-items:center">Datenpaket wählen<input type="file" id="zip" accept=".zip,application/zip" hidden></label>${has ? '<button class="b" id="btnWipe">Alle Daten löschen</button>' : ''}</div>
     <div class="progress" hidden><i></i></div><div id="impState" class="muted"></div>
     ${has ? `<p class="muted">Paket vom ${esc(D.built)} · ${Object.keys(D.docs).length} Dokumente</p><div class="doclist">${Object.values(D.docs).map(d => `<button class="b" data-ref='${esc(JSON.stringify({ doc: d.id, page: 1, label: d.short + ' – ' + d.title }))}'>${esc(d.title)} <span class="muted">(${d.pages} S.)</span></button>`).join('')}</div>` : ''}`;

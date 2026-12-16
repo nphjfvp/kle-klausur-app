@@ -5,9 +5,15 @@ function db() {
   if (!dbp) dbp = new Promise((res, rej) => {
     const r = indexedDB.open(DB, VER);
     r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('files'); d.createObjectStore('meta'); };
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    r.onsuccess = () => { r.result.onclose = () => { dbp = null; }; res(r.result); }; r.onerror = () => { dbp = null; rej(r.error); };
   });
   return dbp;
+}
+// iPad-WebKit hängt manchmal beim Schreiben großer Blobs: Verbindung neu öffnen und nochmal versuchen
+async function reconnect() { try { (await dbp)?.close(); } catch (e) { /* schon zu */ } dbp = null; }
+const timeout = (p, ms, msg) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]);
+async function storageInfo() {
+  try { const e = await navigator.storage.estimate(); return ` (Speicher der App: ${Math.round(e.usage / 1e6)} MB belegt, erlaubt ${Math.round(e.quota / 1e6)} MB)`; } catch (e) { return ''; }
 }
 function tx(store, mode, fn) {
   return db().then(d => new Promise((res, rej) => {
@@ -58,16 +64,29 @@ export async function importZip(file, onProgress) {
   const bad = entries.find(e => e.method !== 0);
   if (bad) throw new Error('ZIP ist komprimiert (' + bad.name + '). Bitte das Original-Datenpaket verwenden.');
   try { await navigator.storage?.persist?.(); } catch (e) { /* optional */ }
-  const total = entries.reduce((a, e) => a + e.size, 0); let done = 0;
+  const total = entries.reduce((a, e) => a + e.size, 0); let done = 0, skipped = 0;
   let data = null;
-  for (const e of entries) {
-    const h = new DataView((await readU8(file, e.off, 30)).buffer);
-    const start = e.off + 30 + h.getUint16(26, true) + h.getUint16(28, true);
-    const blob = file.slice(start, start + e.size, e.name.endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream');
-    if (e.name === 'data.json') data = JSON.parse(await blob.text());
-    else await putFile(e.name, blob); // IndexedDB copies the slice into its own storage
-    done += e.size; onProgress?.(done / total, e.name);
-  }
+  const lock = await navigator.wakeLock?.request('screen').catch(() => null); // iPad nicht einschlafen lassen
+  try {
+    for (const e of entries) {
+      const h = new DataView((await readU8(file, e.off, 30)).buffer);
+      const start = e.off + 30 + h.getUint16(26, true) + h.getUint16(28, true);
+      const blob = file.slice(start, start + e.size, e.name.endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream');
+      if (e.name === 'data.json') data = JSON.parse(await blob.text());
+      else if ((await getFile(e.name).catch(() => null))?.size === e.size) skipped++; // schon von einem früheren Versuch da
+      else {
+        onProgress?.(done / total, e.name + ' wird gespeichert …');
+        // IndexedDB copies the slice into its own storage; bei Hänger einmal mit neuer Verbindung wiederholen
+        try { await timeout(putFile(e.name, blob), 90000, 'hängt'); }
+        catch (err) {
+          await reconnect();
+          try { await timeout(putFile(e.name, blob), 90000, 'hängt'); }
+          catch (err2) { throw new Error(`Speichern von ${e.name} ${err2.message === 'hängt' ? 'hängt' : 'fehlgeschlagen: ' + (err2.message || err2.name)}${await storageInfo()}. App ganz schließen (nach oben wischen), neu öffnen und das Paket nochmal wählen – bereits Gespeichertes wird übersprungen.`); }
+        }
+      }
+      done += e.size; onProgress?.(done / total, e.name + (skipped ? ` (${skipped} schon vorhanden)` : ''));
+    }
+  } finally { lock?.release?.().catch(() => {}); }
   if (!data) throw new Error('data.json fehlt im Paket');
   await putMeta('data', data);
   await putMeta('importedAt', new Date().toLocaleString('de-DE'));
