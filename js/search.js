@@ -21,6 +21,7 @@ async function load() {
   })().catch(e => { idx = null; throw e; });
   return idx;
 }
+const year = h => +(h.label.match(/(?:19|20)\d\d/)?.[0] || 0);
 export const warmUp = () => load().catch(() => {});
 
 // Ergebnis: [{ score 0..1, doc, page, kind, label, sol: [{doc,page,label,hl}], snippet }]
@@ -45,5 +46,5 @@ export async function findTasks(q, max = 8) {
     for (const w of qs) if (w.length >= 5 && !s.has(w) && t.includes(' ' + w.slice(0, 5))) sc += 0.7 * idf(w) / wsum;
     const pr = pairs.length ? pairs.filter(p => t.includes(p)).length / pairs.length : sc;
     return { score: (0.5 * sc + 0.5 * pr) * (u[2] === 'page' ? 0.97 : 1), doc: u[0], page: u[1], kind: u[2], label: u[3], sol: u[4], snippet: u[5] };
-  }).sort((a, b) => b.score - a.score).slice(0, max);
+  }).sort((a, b) => Math.round(b.score * 50) - Math.round(a.score * 50) || year(b) - year(a)).slice(0, max); // gleich gut: neueste Auflage zuerst
 }

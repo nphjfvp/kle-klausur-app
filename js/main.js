@@ -165,8 +165,8 @@ async function runSearch(q) {
       <div><b class="pp-pct">${Math.round(h.score * 100)} %</b> ${esc(h.label)}</div>
       <div class="pp-snip">${esc(h.snippet)}</div>
       <div class="pp-btns"><button class="b" data-ref='${esc(JSON.stringify(R(h)))}'>Aufgabe</button>${h.sol.map(s => `<button class="b" data-ref='${esc(JSON.stringify(s))}'>${esc(s.label)}</button>`).join('')}</div></div>`).join('')}`);
-  const best = hits[0], nr = h => h.label.split('Aufgabe ')[1];
-  const other = hits.find(h => h !== best && (!nr(h) || nr(h) !== nr(best))); // dieselbe Aufgabe aus anderer Auflage zählt nicht als Konkurrenz
+  const best = hits[0], key = h => h.snippet.toLowerCase().replace(/[^a-zäöüß]/g, '').slice(0, 40);
+  const other = hits.find(h => key(h) !== key(best)); // dieselbe Aufgabe aus anderer Auflage zählt nicht als Konkurrenz
   if (best.score >= 0.9 || (best.score >= 0.7 && best.score - (other?.score || 0) >= 0.15)) { // klarer Treffer: Aufgabe und Lösung gleich aufschlagen
     await viewer.open(R(best));
     for (const s of best.sol) viewer.open(s, { focus: false });
@@ -215,7 +215,7 @@ $('#btnParse').addEventListener('click', () => { if (!D) return showData(); pars
 void 0;
 
 // ---------- data dialog ----------
-const APP_V = '8';
+const APP_V = '9';
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = /iPad|iPhone/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function showData(first) {
