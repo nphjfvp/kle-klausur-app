@@ -163,7 +163,7 @@ async function runSearch(q) {
   const R = h => ({ doc: h.doc, page: h.page, label: h.label });
   showPop(`<div class="pp-sec">Treffer</div>${hits.map(h => `<div class="pp-res">
       <div><b class="pp-pct">${Math.round(h.score * 100)} %</b> ${esc(h.label)}</div>
-      <div class="pp-snip">${esc(h.snippet)}</div>
+      <div class="pp-snip">${esc(h.snippet.replace(/[\x00-\x1f]/g, '').trim())}</div>
       <div class="pp-btns"><button class="b" data-ref='${esc(JSON.stringify(R(h)))}'>Aufgabe</button>${h.sol.map(s => `<button class="b" data-ref='${esc(JSON.stringify(s))}'>${esc(s.label)}</button>`).join('')}</div></div>`).join('')}`);
   const best = hits[0], key = h => h.snippet.toLowerCase().replace(/[^a-zäöüß]/g, '').slice(0, 40);
   const other = hits.find(h => key(h) !== key(best)); // dieselbe Aufgabe aus anderer Auflage zählt nicht als Konkurrenz
@@ -215,7 +215,7 @@ $('#btnParse').addEventListener('click', () => { if (!D) return showData(); pars
 void 0;
 
 // ---------- data dialog ----------
-const APP_V = '9';
+const APP_V = '10';
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = /iPad|iPhone/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function showData(first) {
