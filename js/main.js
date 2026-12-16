@@ -14,7 +14,7 @@ const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('kle:' 
 const values = store.get('values', {});
 const viewer = new Viewer($('#viewer'), () => D);
 
-const TYPES = [['dauer', 'Dauerfestigkeit'], ['passfeder', 'Passfeder'], ['press', 'Pressverband'], ['lager', 'Wälzlager'], ['bolzen', 'Bolzen'], ['passung', 'Passung'], ['tz', 'Zeichnen (TZ)', 1], ['km', 'Methodik', 1], ['grenzen', 'Was geht nicht?', 1]];
+const TYPES = [['dauer', 'Dauerfestigkeit'], ['passfeder', 'Passfeder'], ['press', 'Pressverband'], ['lager', 'Wälzlager'], ['bolzen', 'Bolzen'], ['passung', 'Passung'], ['tz', 'Zeichnen', 1], ['km', 'Methodik', 1], ['grenzen', 'Hinweise', 1]];
 
 // ---------- side panel ----------
 function setPane(p) {
@@ -65,12 +65,12 @@ $('#btnSolve').addEventListener('click', () => { saveForm(); solve(values[type])
 function renderSteps(st) {
   const R = makeRefs(D);
   const h = [];
-  if (st.answers.length) h.push(`<div class="ans"><h3>Antworten für Teil B</h3><table>${st.answers.map(a => `<tr><td>${esc(a.id.replace(/[a-z]$/, ''))}</td><td class="${a.ok === true ? 'okv' : a.ok === false ? 'badv' : ''}">${a.label}: ${a.html}</td></tr>`).join('')}</table><button class="b" id="btnCopy">Antworten kopieren</button></div>`);
+  if (st.answers.length) h.push(`<div class="ans"><h3>Ergebnisse</h3><table>${st.answers.map(a => `<tr><td>${esc(a.id.replace(/[a-z]$/, ''))}</td><td class="${a.ok === true ? 'okv' : a.ok === false ? 'badv' : ''}">${a.label}: ${a.html}</td></tr>`).join('')}</table><button class="b" id="btnCopy">Kopieren</button></div>`);
   for (const w of st.warnings) h.push(`<div class="warn">${w}</div>`);
   for (const s of st.steps) {
     h.push(`<section class="step"><h4><span class="sid">${esc(s.id)}</span>${s.title}</h4>${s.rows.map(r => `<div class="rowq">${r}</div>`).join('')}${s.notes.map(n => `<div class="note">${n}</div>`).join('')}<div class="chips">${s.refs.map(r => refChip(r)).join('')}</div></section>`);
   }
-  if (st.related?.length) h.push(`<div class="sec">Passende Altklausuren</div><div class="chips pad">${st.related.slice(0, 8).map(r => refChip({ doc: r.doc, page: r.page, label: `${r.exam} Aufg. ${r.n}${r.noML ? ' (Aufgabe)' : ' – Musterlösung'}${r.feat ? ' · ' + r.feat : ''}` }, 'ml')).join('')}${st.related.slice(0, 8).map(r => r.aDoc ? refChip({ doc: r.aDoc, page: r.aPage, label: `${r.exam} Aufgabentext` }) : '').join('')}</div>`);
+  if (st.related?.length) h.push(`<div class="sec">Altklausuren</div><div class="chips pad">${st.related.slice(0, 8).map(r => refChip({ doc: r.doc, page: r.page, label: `${r.exam} Aufg. ${r.n}${r.noML ? ' (Aufgabe)' : ' – Musterlösung'}${r.feat ? ' · ' + r.feat : ''}` }, 'ml')).join('')}${st.related.slice(0, 8).map(r => r.aDoc ? refChip({ doc: r.aDoc, page: r.aPage, label: `${r.exam} Aufgabentext` }) : '').join('')}</div>`);
   const lect = D.lectures[st.lecture] || [];
   const LECT = { dauer: ['v2_02', 'v2_03'], passfeder: ['v2_05'], press: ['v2_08'], lager: ['v2_06'], bolzen: ['v2_07'], tz_tol: ['v1_06'] }[st.lecture] || [];
   const lrefs = [...lect.slice(0, 3).map(l => ({ doc: l.doc, page: l.pages[0], label: `Folien ${D.docs[l.doc].short} S. ${l.pages[0]}` })), ...LECT.filter(id => D.docs[id] && !lect.some(l => l.doc === id)).map(id => ({ doc: id, page: 1, label: `Folien ${D.docs[id].short}` }))];
@@ -97,7 +97,7 @@ async function openRefs(st) {
   const ml = st.related?.find(r => !r.noML);
   for (const s of st.steps) for (const r of s.refs) { const k = r.doc + (r.page || r.pages?.[0]) + (r.marks ? 'm' + r.marks[0].calib : ''); if (!seen.has(k)) { seen.add(k); list.push(r); } }
   const first = list[0];
-  if (ml) await viewer.open({ doc: ml.doc, page: ml.page, label: `${ml.exam} Musterlösung Aufg. ${ml.n}` });
+  if (ml) await viewer.open({ doc: ml.doc, page: ml.page, label: `${ml.exam} Lösung A${ml.n}` });
   else if (first) await viewer.open(first);
   for (const r of list.slice(ml ? 0 : 1, 10)) viewer.open(r, { focus: false });
 }
@@ -124,7 +124,7 @@ async function runOCR(file) {
   try {
     const { ocrImage } = await import('./ocr.js');
     const text = await ocrImage(file, m => { stEl.textContent = `${m.status || ''} ${m.progress ? Math.round(m.progress * 100) + ' %' : ''}`; });
-    $('#scanText').value = text; stEl.textContent = 'Text erkannt – bitte kurz prüfen, dann „Erkennen und lösen“.';
+    $('#scanText').value = text; stEl.textContent = 'Text gelesen – kurz prüfen, dann „Übernehmen“.';
     parseAndSolve();
   } catch (e) { stEl.textContent = 'Fehler: ' + (e.message || e); }
 }
@@ -137,8 +137,8 @@ function parseAndSolve(force) {
   values[type] = { ...(values[type] || {}), ...r.values };
   store.set('values', values); showType();
   const others = r.candidates.filter(c => c !== r.type && TASKS[c]);
-  $('#scanRes').innerHTML = `<p class="found"><b>${TASKS[type].title}</b> erkannt. Übernommen: ${r.found.map(esc).join(', ') || '–'}.<br>Werte aus Zeichnungen (z. B. Fugenlänge, Lagerabstände) musst du selbst ergänzen – Formular unter „Aufgabe“.</p>
-    ${others.length ? `<p class="found">Im Text steht noch mehr: ${others.map(o => `<button class="chip" data-force="${o}">${TASKS[o].title} statt dessen</button>`).join(' ')}</p>` : ''}<button class="b" id="btnToForm">Eingaben prüfen</button>`;
+  $('#scanRes').innerHTML = `<p class="found"><b>${TASKS[type].title}</b> übernommen: ${r.found.map(esc).join(', ') || '–'}. Maße aus Zeichnungen unter „Eingabe“ ergänzen.</p>
+    ${others.length ? `<p class="found">Stattdessen: ${others.map(o => `<button class="chip" data-force="${o}">${TASKS[o].title}</button>`).join(' ')}</p>` : ''}<button class="b" id="btnToForm">Zur Eingabe</button>`;
   $('#btnToForm').addEventListener('click', () => setPane('task'));
   $('#scanRes').querySelectorAll('[data-force]').forEach(b => b.addEventListener('click', () => parseAndSolve(b.dataset.force)));
   solve(values[type]);
@@ -147,20 +147,20 @@ $('#btnParse').addEventListener('click', () => { if (!D) return showData(); pars
 void 0;
 
 // ---------- data dialog ----------
-const APP_V = '6';
+const APP_V = '7';
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = /iPad|iPhone/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function showData(first) {
   $('#dlg').hidden = false;
   const has = !!D;
-  $('#dlgT').textContent = has ? 'Unterlagen' : 'Willkommen';
-  $('#dlgBody').innerHTML = `${has ? '' : `<div class="welcome"><h2>Einmal das Datenpaket laden, dann läuft alles offline.</h2>
+  $('#dlgT').textContent = has ? 'Dokumente' : 'Dokumente laden';
+  $('#dlgBody').innerHTML = `${has ? '' : `<div class="welcome"><h2>Einmal das Datenpaket laden, danach läuft alles offline.</h2>
     ${isIOS && !standalone ? `<p class="warn">Zuerst in Safari: Teilen-Menü → <b>Zum Home-Bildschirm</b>, dann die App über das neue Symbol öffnen und das Paket dort laden. Safari und die Home-Bildschirm-App haben auf dem iPad getrennten Speicher.</p>` : ''}
     <ol><li>Kopiere <b>KLE_App_Daten.zip</b> vom PC auf das iPad (z. B. USB-C-Stick, OneDrive oder iCloud Drive → App „Dateien“, „Auf meinem iPad“).</li>
     <li>Tippe unten auf <b>Datenpaket wählen</b> und wähle die ZIP-Datei (ca. 580 MB, dauert ein paar Minuten). Währenddessen in der App bleiben. Bricht es ab: App schließen, neu öffnen, Paket nochmal wählen – es geht dort weiter, wo es aufgehört hat.</li>
     <li>Danach im Flugmodus testen: Die App muss ohne Internet starten.</li></ol>
     <p class="muted">Bücher und Klausuren bleiben nur auf diesem Gerät gespeichert. App-Stand ${APP_V}</p></div>`}
-    <div class="row"><label class="primary file" style="display:inline-flex;align-items:center">Datenpaket wählen<input type="file" id="zip" accept=".zip,application/zip" hidden></label>${has ? '<button class="b" id="btnWipe">Alle Daten löschen</button>' : ''}</div>
+    <div class="row"><label class="${has ? 'b' : 'primary'} file" style="display:inline-flex;align-items:center">${has ? 'Datenpaket neu laden' : 'Datenpaket wählen'}<input type="file" id="zip" accept=".zip,application/zip" hidden></label>${has ? '<button class="b" id="btnWipe">Alle Daten löschen</button>' : ''}</div>
     <div class="progress" hidden><i></i></div><div id="impState" class="muted"></div>
     ${has ? `<p class="muted">Paket vom ${esc(D.built)} · ${Object.keys(D.docs).length} Dokumente</p><div class="doclist">${Object.values(D.docs).map(d => `<button class="b" data-ref='${esc(JSON.stringify({ doc: d.id, page: 1, label: d.short + ' – ' + d.title }))}'>${esc(d.title)} <span class="muted">(${d.pages} S.)</span></button>`).join('')}</div>` : ''}`;
   $('#zip').addEventListener('change', async e => {
@@ -175,7 +175,10 @@ function showData(first) {
     } catch (err) { $('#impState').textContent = 'Fehler: ' + (err?.message || err); }
     finally { inp.value = ''; inp.disabled = false; } // dieselbe Datei nochmal wählbar
   });
-  $('#btnWipe')?.addEventListener('click', async () => { await clearAll(); D = null; viewer.clear(); showData(true); });
+  $('#btnWipe')?.addEventListener('click', async e => {
+    if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = 'Wirklich alles löschen?'; return; } // Schutz vor versehentlichem Tippen
+    await clearAll(); D = null; viewer.clear(); showData(true);
+  });
   void first;
 }
 $('#btnData').addEventListener('click', () => showData());

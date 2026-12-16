@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KLE-Klausurhelfer</title>
-<meta name="description" content="Offline-Rechenhilfe für die Konstruktionselemente-Klausur: Rechenweg, Buchseiten und Musterlösungen.">
-<meta name="theme-color" content="#0b1f4b">
+<title>Unterlagen</title>
+<meta name="description" content="Unterlagen Konstruktionslehre">
+<meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="KLE-Helfer">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Unterlagen">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
@@ -17,41 +17,41 @@
 </head>
 <body>
 <header class="top">
-  <button id="btnSide" class="b" aria-expanded="true" aria-controls="side">Rechenweg</button>
-  <h1>KLE-Klausurhelfer</h1>
-  <form id="quick" class="quick" role="search"><input id="q" placeholder="TB 3-9 · Gl. 3.17 · S. 65 · 6208 · E295" aria-label="Seite schnell öffnen" autocapitalize="off" spellcheck="false"><button class="b">Öffnen</button></form>
-  <button id="btnData" class="b">Unterlagen</button>
+  <button id="btnSide" class="b" aria-expanded="true" aria-controls="side">Seitenleiste</button>
+  <h1>Unterlagen</h1>
+  <form id="quick" class="quick" role="search"><input id="q" placeholder="Seite suchen, z. B. TB 3-9, Gl. 3.17, S. 65" aria-label="Seite schnell öffnen" autocapitalize="off" spellcheck="false"><button class="b">Öffnen</button></form>
+  <button id="btnData" class="b">Dokumente</button>
 </header>
 <main class="app">
   <aside id="side" class="side">
     <nav class="stabs" role="tablist">
-      <button data-t="task" class="on" role="tab">Aufgabe</button>
-      <button data-t="steps" role="tab">Rechenweg</button>
-      <button data-t="scan" role="tab">Foto / Text</button>
+      <button data-t="task" class="on" role="tab">Eingabe</button>
+      <button data-t="steps" role="tab">Rechnung</button>
+      <button data-t="scan" role="tab">Text</button>
     </nav>
     <div id="pTask" class="pane on">
       <div class="types" id="types"></div>
       <p class="tsub" id="tsub"></p>
       <div id="formHost"></div>
-      <div class="actions" id="actions"><button id="btnSolve" class="primary">Lösen</button><button id="btnReset" class="b">Zurücksetzen</button></div>
+      <div class="actions" id="actions"><button id="btnSolve" class="primary">Berechnen</button><button id="btnReset" class="b">Zurücksetzen</button></div>
     </div>
-    <div id="pSteps" class="pane"><p class="muted pad">Noch nichts gerechnet. Wähle links eine Aufgabe, trage die gegebenen Werte ein und tippe auf <b>Lösen</b>.</p></div>
+    <div id="pSteps" class="pane"><p class="muted pad">Noch keine Rechnung. Werte unter „Eingabe“ eintragen und auf „Berechnen“ tippen.</p></div>
     <div id="pScan" class="pane">
       <div class="pad">
-        <p class="muted">Foto der Aufgabe aufnehmen oder Text einfügen. Tipp: Auf dem iPad kannst du mit <b>Live Text</b> (Text im Kamerabild antippen → Kopieren) Text noch zuverlässiger übernehmen und hier einfügen.</p>
-        <div class="row"><label class="b file">Foto aufnehmen<input type="file" id="cam" accept="image/*" capture="environment" hidden></label><label class="b file">Bild wählen<input type="file" id="pic" accept="image/*" hidden></label></div>
+        <p class="muted">Text einfügen oder aus einem Bild lesen lassen. Die Werte werden in die Eingabe übernommen.</p>
+        <div class="row"><label class="b file">Foto<input type="file" id="cam" accept="image/*" capture="environment" hidden></label><label class="b file">Bild<input type="file" id="pic" accept="image/*" hidden></label></div>
         <div id="ocrState" class="muted"></div>
-        <textarea id="scanText" rows="9" placeholder="Aufgabentext hier einfügen oder per Foto erkennen lassen …"></textarea>
-        <div class="row"><button id="btnParse" class="primary">Erkennen und lösen</button></div>
+        <textarea id="scanText" rows="9" placeholder="Text einfügen …"></textarea>
+        <div class="row"><button id="btnParse" class="primary">Übernehmen</button></div>
         <div id="scanRes"></div>
       </div>
     </div>
   </aside>
-  <section id="viewer" class="viewer" aria-label="Unterlagen"></section>
+  <section id="viewer" class="viewer" aria-label="Dokument"></section>
 </main>
 <div id="dlg" class="dlg" hidden>
   <div class="dlgbox" role="dialog" aria-modal="true" aria-labelledby="dlgT">
-    <div class="dlghead"><h2 id="dlgT">Unterlagen</h2><button class="b" id="dlgClose" aria-label="Schließen">Schließen</button></div>
+    <div class="dlghead"><h2 id="dlgT">Dokumente</h2><button class="b" id="dlgClose" aria-label="Schließen">Schließen</button></div>
     <div id="dlgBody"></div>
   </div>
 </div>

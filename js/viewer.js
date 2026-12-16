@@ -91,7 +91,7 @@ export class Viewer {
     root.innerHTML = `<div class="vtabs" role="tablist"></div>
       <div class="vbar"><button class="b" data-a="prev" aria-label="vorherige Seite">‹</button><input class="pg" inputmode="numeric" aria-label="Seite"><span class="pgof"></span><button class="b" data-a="next" aria-label="nächste Seite">›</button>
       <span class="grow"></span><span class="vinfo"></span><button class="b" data-a="zout" aria-label="kleiner">−</button><button class="b" data-a="zin" aria-label="größer">+</button></div>
-      <div class="vpage"><div class="vempty">Hier erscheinen die passenden Buchseiten, Tabellen und Musterlösungen – mit markierten Werten.</div></div>`;
+      <div class="vpage"><div class="vempty">Kein Dokument geöffnet.</div></div>`;
     this.tabsEl = root.querySelector('.vtabs'); this.pageEl = root.querySelector('.vpage');
     root.querySelector('.vbar').addEventListener('click', e => {
       const a = e.target.closest('[data-a]')?.dataset.a; if (!a || this.active < 0) return;

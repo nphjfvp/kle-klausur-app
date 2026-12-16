@@ -46,7 +46,7 @@ export const KM = [
 
 export function renderHelp(el, mode, D, openRef) {
   const blocks = mode === 'km' ? KM : TZ;
-  const mlRefs = mode === 'tz' ? D.exams.flatMap(e => e.tasks.filter(t => t.type === 'tz').map(t => e.ML && t.ml ? { doc: e.ML, page: t.ml[0], label: `${e.id} Musterlösung Aufg. 1` } : { doc: e.A, page: t.aPage, label: `${e.id} Aufgabe 1` })) : [];
+  const mlRefs = mode === 'tz' ? D.exams.flatMap(e => e.tasks.filter(t => t.type === 'tz').map(t => e.ML && t.ml ? { doc: e.ML, page: t.ml[0], label: `${e.id} Lösung A1` } : { doc: e.A, page: t.aPage, label: `${e.id} Aufgabe 1` })) : [];
   el.innerHTML = `<div class="help">
     ${blocks.map((b, i) => `<section class="hb"><h4>${b.t}</h4><ul>${b.items.map(x => `<li>${x}</li>`).join('')}</ul>${(b.open || []).map((o, j) => `<button class="chip" data-o="${i}:${j}">${esc(o[2])}</button>`).join('')}</section>`).join('')}
     ${mlRefs.length ? `<section class="hb"><h4>Altklausuren – Aufgabe 1 zum Vergleichen</h4>${mlRefs.map((r, i) => `<button class="chip" data-ml="${i}">${esc(r.label)}</button>`).join('')}</section>` : ''}
